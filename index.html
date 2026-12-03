@@ -171,6 +171,23 @@ body.cartopen #cart{transform:none;visibility:visible}
 .addb:hover{background:var(--brick);color:#f4ead8}
 .addb.on{background:var(--accent);color:var(--ink)}
 @media (max-width:600px){.page.co{padding-left:16px;padding-right:16px}}
+
+/* ===== v2.2: multi-photo gallery on every piece ===== */
+.pic.gal{display:block;padding:0;position:relative;overflow:hidden}
+.gs{position:absolute;top:0;right:0;bottom:0;left:0;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.gs::-webkit-scrollbar{display:none}
+.gi{flex:0 0 100%;scroll-snap-align:center;scroll-snap-stop:always;background-size:cover;background-position:center}
+.pic.gal>span{position:absolute;top:12px;left:12px;z-index:2}
+.gn{position:absolute;top:50%;transform:translateY(-50%);z-index:2;width:32px;height:32px;padding:0;border:0;border-radius:50%;background:rgba(28,37,65,.72);color:#f4ead8;font-size:1.25rem;line-height:1;cursor:pointer}
+.gn:hover{background:var(--brick)}
+.gn.p{left:6px}.gn.n{right:6px}
+@media (hover:none){.gn{display:none}}
+.dots{position:absolute;left:0;right:0;bottom:10px;display:flex;justify-content:center;gap:6px;z-index:2;pointer-events:none}
+.dots i{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.6);box-shadow:0 0 0 1px rgba(0,0,0,.25)}
+.dots i.on{background:var(--accent)}
+.phs{flex-basis:100%;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pth{position:relative;width:44px;height:44px;border-radius:8px;background-size:cover;background-position:center;flex:none}
+.pth .x{position:absolute;top:-6px;right:-6px;width:20px;height:20px;padding:0;border:0;border-radius:50%;background:var(--brick);color:#f4ead8;font-size:14px;line-height:1;cursor:pointer}
 </style>
 </head>
 <body>
@@ -202,10 +219,21 @@ var D=JSON.parse(document.getElementById("data").textContent),P,TOP,NEW,fs="All"
 function sync(){P=D.products;TOP=D.top;NEW=D.nw}sync();
 try{if(sessionStorage.getItem("u1ok")){var dr=localStorage.getItem("u1draft");if(dr){var o=JSON.parse(dr);for(var q in o)D[q]=o[q];sync()}}}catch(e){}
 function byId(i){return P.filter(function(p){return p.id===i})[0]}
-function bg(p){return p.img?"url('"+p.img+"') center/cover":p.k}
+function imgs(p){return p.imgs&&p.imgs.length?p.imgs:(p.img?[p.img]:[])}
+function bg(p){var a=imgs(p);return a.length?"url('"+a[0]+"') center/cover":p.k}
+function pic(p){var a=imgs(p);
+  if(a.length<2)return '<div class="pic" style="background:'+bg(p)+'"><span>'+p.y+'</span></div>';
+  return '<div class="pic gal" style="background:'+p.k+'"><div class="gs">'
+  +a.map(function(u,i){return '<div class="gi" role="img" aria-label="'+esc(p.n)+' '+(i+1)+'/'+a.length+'" style="background-image:url(\''+u+'\')"></div>'}).join("")
+  +'</div><span>'+p.y+'</span><button class="gn p" data-g="-1" aria-label="'+t("prev")+'">‹</button><button class="gn n" data-g="1" aria-label="'+t("next")+'">›</button><div class="dots">'
+  +a.map(function(u,i){return '<i'+(i?'':' class="on"')+'></i>'}).join("")+'</div></div>'}
+function phs(p){var a=imgs(p);
+  return '<div class="phs"><small>Photos ('+a.length+'/6)</small>'
+  +a.map(function(u,i){return '<span class="pth" style="background-image:url(\''+u+'\')"><button class="x" data-pd="'+p.id+'" data-i="'+i+'" aria-label="Remove photo">×</button></span>'}).join("")
+  +(a.length<6?'<input type="file" accept="image/*" multiple data-ph="'+p.id+'">':'')+'</div>'}
 function sz(x){return x==="Unica"?t("one"):x}
 function Lc(c){return t(c)}
-function card(p){var on=inCart(p.id);return '<article class="item"><div class="pic" style="background:'+bg(p)+'"><span>'+p.y+'</span></div><div class="info"><h3>'+esc(p.n)+'</h3><div class="meta">'+Lc(p.c)+' · '+t("size")+' '+sz(p.s)+'</div><div class="price">€'+p.p+'</div><button class="addb'+(on?' on':'')+'" data-add="'+p.id+'">'+(on?t("incart"):t("add"))+'</button></div></article>'}
+function card(p){var on=inCart(p.id);return '<article class="item">'+pic(p)+'<div class="info"><h3>'+esc(p.n)+'</h3><div class="meta">'+Lc(p.c)+' · '+t("size")+' '+sz(p.s)+'</div><div class="price">€'+p.p+'</div><button class="addb'+(on?' on':'')+'" data-add="'+p.id+'">'+(on?t("incart"):t("add"))+'</button></div></article>'}
 function cardId(i){return card(byId(i))}
 function fits(){var a=[];for(var i=1;i<=6;i++){var f=D.fits[i-1];a.push(f?'<div class="slot" style="padding:0;overflow:hidden"><img src="'+f+'" alt="Outfit '+i+'" style="width:100%;height:100%;object-fit:cover"></div>':'<div class="slot">FIT '+i+'<br>'+t("soon")+'</div>')}return a}
 var SEC={"top-seller":["TOP SELLER",function(){return TOP.map(cardId)}],"something-new":["SOMETHING NEW",function(){return NEW.map(cardId)}],"outfit-idea":["OUTFIT IDEA",fits]};
@@ -246,6 +274,10 @@ function route(){
   app.innerHTML=html;
   app.querySelectorAll(".chip").forEach(function(b){b.onclick=function(){fs=b.dataset.s;route()}});
   app.querySelectorAll(".arrows button").forEach(function(b){b.onclick=function(){var s=b.closest(".blk").querySelector(".slider");s.scrollBy({left:+b.dataset.dir*520,behavior:"smooth"})}});
+  app.querySelectorAll(".gal").forEach(function(g){var s=g.querySelector(".gs"),d=g.querySelectorAll(".dots i");
+    function upd(){var i=Math.round(s.scrollLeft/s.clientWidth);d.forEach(function(x,j){x.classList.toggle("on",j===i)})}
+    s.addEventListener("scroll",upd,{passive:true});
+    g.querySelectorAll(".gn").forEach(function(b){b.onclick=function(e){e.preventDefault();e.stopPropagation();s.scrollBy({left:+b.dataset.g*s.clientWidth,behavior:"smooth"})}})});
   if(h==="admin")adminBind();
   if(h==="checkout")coBind();if(h==="order-done")doneBind();
   var y=document.getElementById("yr");if(y)y.onchange=function(){fy=y.value;route()};
@@ -269,17 +301,19 @@ function adminView(){
   if(!ok()){var n=!(D.pwh||(draft()&&draft().pwh));return '<div class="page adm"><h2>ADMIN</h2><p>'+(n?"Create a password for the admin area (at least 6 characters).":"Enter your password.")+'</p><div class="frm"><input type="password" id="pw" autocomplete="current-password"><button class="chip" id="go">'+(n?"Create":"Enter")+'</button></div><p id="msg"></p></div>'}
   var o=Object.keys(L).map(function(k){return '<option value="'+k+'">'+L[k]+'</option>'}).join("");
   var so=["S","M","L","XL","Unica"].map(function(s){return '<option>'+s+'</option>'}).join(""),yo=["1970s","1980s","1990s","2000s"].map(function(s){return '<option>'+s+'</option>'}).join("");
-  var rows=D.products.map(function(p){return '<div class="row"><span class="th" style="background:'+(p.img?"url('"+p.img+"') center/cover":p.k)+'"></span><b>'+esc(p.n)+'</b><small>'+L[p.c]+' · '+p.s+' · '+p.y+' · €'+p.p+'</small><label><input type="checkbox" data-f="top" data-id="'+p.id+'"'+(D.top.indexOf(p.id)>-1?" checked":"")+'> Top seller</label><label><input type="checkbox" data-f="nw" data-id="'+p.id+'"'+(D.nw.indexOf(p.id)>-1?" checked":"")+'> New</label><button class="chip" data-del="'+p.id+'">Delete</button></div>'}).join("");
+  var rows=D.products.map(function(p){return '<div class="row"><span class="th" style="background:'+bg(p)+'"></span><b>'+esc(p.n)+'</b><small>'+L[p.c]+' · '+p.s+' · '+p.y+' · €'+p.p+'</small><label><input type="checkbox" data-f="top" data-id="'+p.id+'"'+(D.top.indexOf(p.id)>-1?" checked":"")+'> Top seller</label><label><input type="checkbox" data-f="nw" data-id="'+p.id+'"'+(D.nw.indexOf(p.id)>-1?" checked":"")+'> New</label><button class="chip" data-del="'+p.id+'">Delete</button>'+phs(p)+'</div>'}).join("");
   var fr="";for(var i=0;i<6;i++)fr+='<div class="row"><b>FIT '+(i+1)+'</b>'+(D.fits[i]?'<img class="th" src="'+D.fits[i]+'" alt="">':'')+'<input type="file" accept="image/*" data-fit="'+i+'"><button class="chip" data-rm="'+i+'">Remove</button></div>';
   return '<div class="page adm"><h2>ADMIN</h2><p>Changes are only a preview on this device until you press <b>Export</b> and upload the downloaded file to Netlify.</p>'
-  +'<h3>Add a piece</h3><div class="frm"><input id="an" type="text" placeholder="Name"><input id="ap" type="number" placeholder="Price €"><select id="ac">'+o+'</select><select id="as">'+so+'</select><select id="ay">'+yo+'</select><input id="pf" type="file" accept="image/*"></div><div class="frm" style="margin-top:10px"><label><input type="checkbox" id="at"> Top seller</label><label><input type="checkbox" id="aw"> Something new</label><button class="chip" id="add">Add piece</button></div>'
+  +'<h3>Add a piece</h3><div class="frm"><input id="an" type="text" placeholder="Name"><input id="ap" type="number" placeholder="Price €"><select id="ac">'+o+'</select><select id="as">'+so+'</select><select id="ay">'+yo+'</select><input id="pf" type="file" accept="image/*" multiple> <small>up to 6 photos</small></div><div class="frm" style="margin-top:10px"><label><input type="checkbox" id="at"> Top seller</label><label><input type="checkbox" id="aw"> Something new</label><button class="chip" id="add">Add piece</button></div>'
   +'<h3>Pieces</h3>'+rows+'<h3>Outfit idea photos</h3>'+fr
   +'<h3>Publish</h3><div class="frm"><button class="chip" id="exp">Export index.html</button><button class="chip" id="cp">Copy data (JSON)</button><button class="chip" id="rs">Reset draft</button><button class="chip" id="out">Log out</button></div></div>'}
 function adminBind(){
   if(!ok()){var go=$("go"),msg=$("msg");function enter(){var v=$("pw").value;if(v.length<6){msg.textContent="At least 6 characters.";return}if(!window.crypto||!crypto.subtle){msg.textContent="This browser can’t check passwords here.";return}sha(v).then(function(h){var dp=draft(),ex=D.pwh||(dp&&dp.pwh);if(ex&&h!==ex){msg.textContent="Wrong password.";return}try{sessionStorage.setItem("u1ok","1");if(dp)for(var q in dp)D[q]=dp[q];D.pwh=ex||h;sync();save()}catch(e){}route()})}go.onclick=enter;$("pw").onkeydown=function(e){if(e.key==="Enter")enter()};return}
-  $("add").onclick=function(){var n=$("an").value.trim(),pr=+$("ap").value;if(!n||!(pr>0)){alert("Add a name and a price.");return}var f=$("pf").files[0];(f?shrink(f,800):Promise.resolve("")).then(function(img){var id=D.products.reduce(function(a,p){return Math.max(a,p.id)},0)+1;D.products.push({id:id,n:n,c:$("ac").value,s:$("as").value,y:$("ay").value,p:pr,k:"#5b7fa6",img:img});if($("at").checked)D.top.push(id);if($("aw").checked)D.nw.push(id);save();route()})};
+  $("add").onclick=function(){var n=$("an").value.trim(),pr=+$("ap").value;if(!n||!(pr>0)){alert("Add a name and a price.");return}var fl=Array.prototype.slice.call($("pf").files,0,6);Promise.all(fl.map(function(f){return shrink(f,800)})).then(function(ims){var id=D.products.reduce(function(a,p){return Math.max(a,p.id)},0)+1;D.products.push({id:id,n:n,c:$("ac").value,s:$("as").value,y:$("ay").value,p:pr,k:"#5b7fa6",img:ims[0]||"",imgs:ims});if($("at").checked)D.top.push(id);if($("aw").checked)D.nw.push(id);save();route()})};
   app.querySelectorAll("[data-f]").forEach(function(c){c.onchange=function(){var id=+c.dataset.id,a=D[c.dataset.f],i=a.indexOf(id);if(c.checked&&i<0)a.push(id);if(!c.checked&&i>-1)a.splice(i,1);save()}});
   app.querySelectorAll("[data-del]").forEach(function(b){b.onclick=function(){if(!confirm("Delete this piece?"))return;var id=+b.dataset.del;D.products=D.products.filter(function(p){return p.id!==id});D.top=D.top.filter(function(x){return x!==id});D.nw=D.nw.filter(function(x){return x!==id});sync();save();route()}});
+  app.querySelectorAll("[data-ph]").forEach(function(c){c.onchange=function(){var p=byId(+c.dataset.ph),a=imgs(p).slice(),room=6-a.length,fl=Array.prototype.slice.call(c.files,0,Math.max(0,room));if(c.files.length>room)alert("Max 6 photos per piece.");if(!fl.length)return;Promise.all(fl.map(function(f){return shrink(f,800)})).then(function(n){a=a.concat(n);p.imgs=a;p.img=a[0]||"";save();route()})}});
+  app.querySelectorAll("[data-pd]").forEach(function(b){b.onclick=function(){var p=byId(+b.dataset.pd),a=imgs(p).slice();a.splice(+b.dataset.i,1);p.imgs=a;p.img=a[0]||"";save();route()}});
   app.querySelectorAll("[data-fit]").forEach(function(c){c.onchange=function(){var f=c.files[0];if(f)shrink(f,900).then(function(d){D.fits[+c.dataset.fit]=d;save();route()})}});
   app.querySelectorAll("[data-rm]").forEach(function(b){b.onclick=function(){D.fits[+b.dataset.rm]="";save();route()}});
   $("exp").onclick=function(){fetch(location.href.split("#")[0],{cache:"no-store"}).then(function(r){return r.text()}).then(function(h){var j=JSON.stringify(D).replace(/</g,"\\u003c");h=h.replace(/(<script id="data" type="application\/json">)[\s\S]*?(<\/script>)/,function(m,a,b){return a+j+b});var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([h],{type:"text/html"}));a.download="index.html";document.body.appendChild(a);a.click();a.remove()}).catch(function(){alert("Export didn’t work here. Use Copy data and send it to Claude.")})};
@@ -413,25 +447,12 @@ function doneBind(){
   var f=$("fin");if(f)f.onclick=function(){clearCart();location.hash="#home"};
   var c=$("cpI");if(c)c.onclick=function(){if(navigator.clipboard)navigator.clipboard.writeText(IBAN).then(function(){c.textContent=t("copied")},function(){prompt("IBAN",IBAN)});else prompt("IBAN",IBAN)}}
 var SBK="u1sess";
-Object.assign(T.it,{linkBad:"Link di conferma scaduto o non valido. Accedi, oppure registrati di nuovo."});
-Object.assign(T.en,{linkBad:"Confirmation link expired or invalid. Log in, or register again."});
-Object.assign(T.fr,{linkBad:"Lien de confirmation expiré ou invalide. Connectez-vous ou réinscrivez-vous."});
-function sbRedir(){var l=location;if(!/^https?:$/.test(l.protocol)||/^(localhost$|127\.|0\.0\.0\.0)/.test(l.hostname))return"";return"?redirect_to="+encodeURIComponent(l.origin+l.pathname)}
-function sbHash(){
-  var h=location.hash.slice(1);if(h.indexOf("access_token=")<0&&h.indexOf("error_code=")<0)return false;
-  var p={};h.split("&").forEach(function(x){var k=x.split("=");try{p[k[0]]=decodeURIComponent((k[1]||"").replace(/\+/g," "))}catch(e){}});
-  try{history.replaceState(null,"",location.pathname+location.search+"#home")}catch(e){location.hash="#home"}
-  function open(msg){closeAll();acctRender();$("acct").classList.add("show");if(msg&&$("amsg"))$("amsg").textContent=msg}
-  if(!p.access_token||!CFG.supaUrl){open(t("linkBad"));return true}
-  fetch(CFG.supaUrl+"/auth/v1/user",{headers:sbH({"Authorization":"Bearer "+p.access_token})}).then(function(r){return r.ok?r.json():null}).then(function(u){
-    if(u){sbSet({access_token:p.access_token,refresh_token:p.refresh_token,user:u});open()}else open(t("linkBad"))}).catch(function(){open(t("linkBad"))});
-  return true}
 function sbH(x){var h={"apikey":CFG.supaKey,"Content-Type":"application/json"};for(var k in x)h[k]=x[k];return h}
 function sbGet(){try{return JSON.parse(localStorage.getItem(SBK))}catch(e){return null}}
 function sbSet(r){var u=r.user||{},s={at:r.access_token,rt:r.refresh_token,n:(u.user_metadata&&u.user_metadata.name)||(u.email||"").split("@")[0],e:u.email};try{localStorage.setItem(SBK,JSON.stringify(s))}catch(e){}U={n:s.n,e:s.e};updProf()}
 function sbClear(){try{localStorage.removeItem(SBK)}catch(e){}U=null;updProf()}
 function sbAuth(reg,n,e,p){
-  return fetch(CFG.supaUrl+(reg?"/auth/v1/signup"+sbRedir():"/auth/v1/token?grant_type=password"),{method:"POST",headers:sbH(),body:JSON.stringify(reg?{email:e,password:p,data:{name:n}}:{email:e,password:p})})
+  return fetch(CFG.supaUrl+(reg?"/auth/v1/signup":"/auth/v1/token?grant_type=password"),{method:"POST",headers:sbH(),body:JSON.stringify(reg?{email:e,password:p,data:{name:n}}:{email:e,password:p})})
   .then(function(r){return r.json().then(function(j){return{ok:r.ok,j:j}})}).then(function(x){
     if(!x.ok){var m=(x.j.error_description||x.j.msg||x.j.message||"")+"";throw new Error(/already/i.test(m)?t("exists"):/invalid|credentials/i.test(m)?t("wrong"):m||t("errNet"))}
     if(!x.j.access_token)return "confirm";sbSet(x.j);return "ok"})}
@@ -473,7 +494,7 @@ function acctRender(mode){
     $("subBtn").disabled=true;
     sbAuth(reg,n,e,p).then(function(r){if(r==="confirm"){m.textContent=t("mailSent");$("subBtn").disabled=false;return}acctRender()}).catch(function(x){m.textContent=x.message;$("subBtn").disabled=false})}
   $("subBtn").onclick=go;b.querySelectorAll("input").forEach(function(i){i.onkeydown=function(e){if(e.key==="Enter")go()}})}
-U=null;sbHash();sbInit();
+U=null;sbInit();
 applyStatic();updProf();renderCart();
 window.addEventListener("hashchange",route);route();
 </script>
